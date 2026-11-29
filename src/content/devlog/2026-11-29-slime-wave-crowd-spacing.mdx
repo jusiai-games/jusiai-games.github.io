@@ -1,0 +1,181 @@
+---
+title: '슬라임 무리가 발맞춰 뛰는 문제를 해결한 다섯 가지 방법'
+description: '웨이브로 쏟아져 나온 슬라임들이 한 덩어리처럼 겹쳐 달렸다. 구간별 랜덤 배치, 분리 조향, Y축 정렬, 개체별 속도, 애니메이션 시작점으로 슬라임마다 다른 간격과 박자로 달리게 만든 과정을 정리했다.'
+pubDate: '2026-11-29'
+updatedDate: '2026-11-29'
+tags: ['습작', '유니티', '웨이브', '분리 조향', '애니메이션']
+---
+
+import PostImage from '../../components/PostImage.astro';
+import { IMAGE_URL_2026 } from '../../consts';
+
+처음 웨이브를 추가했을 때 슬라임들이 한곳에서 쏟아져 나와 발맞춰 뛰었다. 한 마리씩 볼 때는 자연스러웠지만, 여러 마리가 달려오니 몸이 겹쳤다. 누가 앞에 있는지 헷갈렸고, 몸을 움츠렸다 펴는 순간까지 똑같았다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/slime-wave-crowd-spacing-01.gif`}
+  alt="가까이 붙은 슬라임들이 몸이 포개진 채 달려오는 장면"
+  caption="수정 전. 가까이 붙은 슬라임들이 몸이 포개진 채 달려왔다."
+/>
+
+요즘 `AI 슬롭`이라는 말이 자주 들린다. 수정 전 영상을 다시 보니, 플레이할 때마다 마주치는 몬스터 웨이브가 이 상태라면 내 게임도 엉성하게 보이겠다는 생각이 들었다. 그래서 슬라임이 어디서 나오고, 어떻게 달리고, 겹쳤을 때 어떻게 보이는지 하나씩 뜯어봤다.
+
+## 1. 구간별 랜덤 배치로 출발점을 흩었다
+
+등장 범위 전체에서 위치를 무작위로 뽑으면, 여러 마리가 우연히 같은 쪽에 몰릴 수 있다. 그래서 **세로 범위를 무리의 마릿수만큼 나누고, 구간마다 한 마리씩** 위치를 뽑았다. 가로 방향은 슬롯 순서를 섞고 작은 위치 편차를 더해 출발점이 엇갈리게 했다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/slime-wave-crowd-spacing-02.gif`}
+  alt="화면 오른쪽의 서로 다른 높이에서 들어오는 슬라임들"
+  caption="수정 후. 슬라임들이 화면 오른쪽의 서로 다른 높이에서 들어온다."
+/>
+
+`EnemySpawnArea.Position()`은 세로 구간 번호 `slot`, 가로 슬롯 번호 `order`, 무리의 마릿수 `groupSize`, 가로·세로 난수 `randomX`와 `randomY`를 받아 등장 좌표를 반환한다.
+
+```csharp
+public Vector2 Position(int slot, int order, int groupSize, float randomX, float randomY)
+{
+    var x = _x + order * _spacing + _jitter * randomX;
+    var y = Mathf.Lerp(_bottom, _top, (slot + randomY) / groupSize);
+    return new Vector2(x, y);
+}
+```
+
+이 함수를 호출하는 `SpawnGroup()`에서 가로 슬롯을 섞고, 슬라임마다 `Random.value`를 두 번 뽑아 전달한다.
+
+```csharp
+private void SpawnGroup(int groupSize)
+{
+    var orders = new int[groupSize];
+    for (var i = 0; i < groupSize; i++)
+    {
+        var j = Random.Range(0, i + 1);
+        orders[i] = orders[j];
+        orders[j] = i;
+    }
+
+    for (var slot = 0; slot < groupSize; slot++)
+    {
+        var position = _area.Position(slot, orders[slot], groupSize, Random.value, Random.value);
+        Spawn(_enemyPrefab, position, _stage.EnemyHealth, 1f + _speedVariance * (Random.value * 2f - 1f), null);
+    }
+}
+```
+
+세 마리가 나오고 `slot`이 `1`이라면, `(slot + randomY) / groupSize`는 `1/3`에서 `2/3` 사이가 된다. `Mathf.Lerp()`가 그 값을 등장 범위의 높이로 바꾸므로 두 번째 구간에 배치된다. 이렇게 하면 세로 범위 전체에 개체가 퍼지면서도 정확한 위치는 매번 달라진다. 구간 경계에서 가까이 등장하거나 이동 중에 다시 붙는 경우는 다음 단계에서 처리했다.
+
+## 2. 분리 조향으로 달리다 겹치는 장면을 줄였다
+
+출발점을 흩어도 달리는 동안 슬라임끼리 가까워질 수 있다. 그래서 **분리 조향(Separation Steering)**을 추가했다. 각 슬라임을 중심으로 타원형 범위를 두고, 그 안에 들어온 이웃에게서 멀어지는 방향으로 이동을 보정했다.
+
+`EnemyCrowd.Push()`는 이웃과의 좌표 차이를 가로·세로 탐지 간격으로 나눈다. 이 좌표계에서는 타원 경계까지의 거리가 `1`이다. 범위 안에서는 `1f - distance`를 가중치로 사용한다. 예를 들어 상대 거리가 `0.8`이면 가중치는 `0.2`이고, `0.2`까지 가까워지면 `0.8`이 된다.
+
+```csharp
+public Vector2 Push(Enemy enemy)
+{
+    var force = Vector2.zero;
+    foreach (var other in _roster.Enemies)
+    {
+        if (other == enemy || other.State == EnemyState.Dead)
+        {
+            continue;
+        }
+
+        var offset = enemy.Position - other.Position;
+        var scaled = new Vector2(offset.x / _spacing.x, offset.y / _spacing.y);
+        var distance = scaled.magnitude;
+        if (distance <= 0f || distance >= 1f)
+        {
+            continue;
+        }
+
+        force += scaled / distance * (1f - distance);
+    }
+
+    force.x = Mathf.Max(force.x, 0f);
+    return Vector2.ClampMagnitude(force * _strength, _strength);
+}
+```
+
+이웃별 벡터를 합친 뒤에는 가로 보정이 왼쪽 전진을 더 빠르게 만들지 않도록 `force.x`를 `0` 이상으로 제한한다. 전체 보정 크기에도 상한을 둔다. 실제 위치에 반영하는 곳은 `MeleeEnemy.Advance()`다.
+
+```csharp
+private bool Advance(float deltaTime)
+{
+    var attackLine = MagePosition.x + _attackRange;
+    var push = Crowd.Push(this) * (Speed * deltaTime);
+    var x = Mathf.Max(Position.x - Speed * deltaTime + push.x, attackLine);
+    var y = Mathf.MoveTowards(Position.y, MagePosition.y, VerticalSpeed * deltaTime) + push.y;
+
+    Position = new Vector2(x, Crowd.ClampHeight(y));
+    return x <= attackLine || Vector2.Distance(Position, MagePosition) <= _chargeRange;
+}
+```
+
+슬라임은 왼쪽으로 달린다. 바로 위에 다른 슬라임이 붙으면 `push.y`가 음수가 되어 **원래 경로보다 아래쪽으로 비켜 간다.** 왼쪽 바로 앞에 붙으면 `push.x`가 양수가 되어 **이번 프레임의 왼쪽 전진량을 줄이는 방향**으로 작용한다. 붙은 방향에 따라 경로가 휘기도 하고 전진량이 줄기도 하는 이유다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/slime-wave-crowd-spacing-03.gif`}
+  alt="슬라임들이 서로 간격을 두고 달리는 장면"
+  caption="수정 후. 무리가 움직이는 동안 개체 사이의 간격을 읽을 수 있다."
+/>
+
+## 3. Y축 정렬로 겹쳤을 때 앞뒤가 보이게 했다
+
+이동 간격을 조정해도 스프라이트 일부가 포개지는 순간은 있다. 화면 위쪽 슬라임이 아래쪽 슬라임을 가리면, 같은 바닥 위를 달리는데도 앞뒤가 뒤집힌 것처럼 보인다.
+
+그래서 URP 2D 렌더러의 투명 오브젝트 정렬 축을 Y축으로 설정했다.
+
+```yaml
+m_TransparencySortMode: 3
+m_TransparencySortAxis: {x: 0, y: 1, z: 0}
+```
+
+같은 정렬 레이어와 순서에서는 **Y좌표가 낮은 슬라임이 앞에 보인다.** 현재 적 프리팹의 `m_SpriteSortPoint`는 `0`으로, 스프라이트 중심을 정렬 기준으로 사용한다. 분리 조향은 실제 이동 위치를 조정하고, Y축 정렬은 겹친 부분에서 어느 스프라이트가 앞에 보일지를 결정한다.
+
+## 4. 개체별 속도를 다르게 줘 달리는 간격을 바꿨다
+
+출발점을 다르게 잡아도 모두 같은 속도로 달리면 처음의 간격이 오래 유지된다. 그러면 흩어져 있어도 슬라임들이 대형을 맞춰 움직이는 것처럼 보인다.
+
+1단계의 `SpawnGroup()`에서 위치를 계산한 뒤 `Spawn()`에 넘긴 네 번째 인수가 개체별 속도 배율이다. `Random.value * 2f - 1f`로 난수를 `-1~1`로 옮기고, `_speedVariance` 값인 `0.15`를 곱한 뒤 `1`에 더한다. 최종 배율은 **`0.85~1.15`**다.
+
+이 값이 어디로 전달되는지는 `Spawn()` 전체를 보면 알 수 있다.
+
+```csharp
+private void Spawn(EnemyController prefab, Vector2 position, int health, float speedScale, string bossName)
+{
+    var enemy = Instantiate(prefab, position, Quaternion.identity);
+    enemy.Initialize(_mage.position, _battle, _crowd, _defense, speedScale, health, _modifiers, _healthBars, bossName);
+    enemy.ShowRange(_showRanges);
+    _enemies.Add(enemy);
+    _roster.Add(enemy.Enemy);
+}
+```
+
+`EnemyController.Initialize()`는 이 `speedScale`을 기본 전진 속도와 전투 속도 보정값에 곱한다. 돌진 속도는 별도로 계산한다. 일반 슬라임마다 **생성 시점에 한 번** 전진 속도를 정하므로, 함께 등장해도 이동 거리가 조금씩 달라지고 앞뒤 간격이 바뀐다.
+
+## 5. 애니메이션 시작점을 바꿔 움츠리는 박자를 어긋나게 했다
+
+속도가 달라도 등장할 때 같은 애니메이션을 같은 지점부터 틀면, 여러 마리가 동시에 몸을 움츠릴 수 있다. 슬라임은 몸 전체가 눌렸다 펴지기 때문에 그 순간이 특히 눈에 띄었다.
+
+아래는 `EnemyController.Initialize()`에서 애니메이터를 설정하는 부분이다. 앞에서 넘긴 `speedScale`은 재생 속도에도 쓰고, 전진 애니메이션의 시작 위치는 새 난수로 정한다.
+
+```csharp
+public void Initialize(Vector2 magePosition, BattleStateMachine battle, EnemyCrowd crowd,
+    MageDefense defense, float speedScale, int health, EnemyModifiers modifiers,
+    HealthBars healthBars, string bossName)
+{
+    // 적 생성 및 전투 상태 초기화 생략
+    _animator.speed = speedScale;
+    _animator.Play(AdvanceState, 0, Random.value);
+}
+```
+
+`Play()`의 세 번째 인수는 **정규화된 시작 시점**이다. `0.25`가 뽑히면 전진 애니메이션 주기의 4분의 1 지점부터 재생한다. 한 마리가 막 몸을 움츠릴 때 다른 한 마리는 이미 몸을 펴고 있을 수 있다. 재생 속도까지 개체마다 달라서 달리는 동안 동작이 다시 어긋난다.
+
+다시 웨이브를 돌려 봤다. 한꺼번에 나와도 먼저 달려오는 슬라임과 뒤따라오는 슬라임이 보였다. 바짝 붙으면 달리는 경로가 달라졌고, 몸이 일부 겹쳐도 어느 쪽이 앞인지 읽을 수 있었다. 같은 슬라임을 여러 마리 배치했지만, 이제는 각자 다른 간격과 박자로 달려왔다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/slime-wave-crowd-spacing-04.gif`}
+  alt="다섯 가지 수정을 모두 적용한 뒤 슬라임들이 서로 다른 간격과 박자로 달려오는 장면"
+  caption="최종 결과. 함께 등장한 슬라임들이 저마다 다른 간격과 박자로 달려온다."
+/>
