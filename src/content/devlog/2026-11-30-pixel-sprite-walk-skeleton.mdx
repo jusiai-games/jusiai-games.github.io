@@ -2,7 +2,7 @@
 title: 'AI가 만든 픽셀 마법사의 걸음을 골격으로 고쳤다'
 description: 'AI가 그린 픽셀 마법사의 걷기 프레임은 한 장씩 보면 그럴듯했지만 이어서 재생하면 걸음이 끊겼다. 프레임별 골격으로 자세와 타이밍을 먼저 정하고 그 위에 픽셀 그림을 맞춘 과정과, 그 바탕이 된 이미지 생성 연구를 정리했다.'
 pubDate: '2026-11-30'
-updatedDate: '2026-11-30'
+updatedDate: '2026-12-01'
 tags: ['유니티', '픽셀 아트', '스프라이트', '애니메이션', '골격']
 ---
 
@@ -36,7 +36,7 @@ AI에게 픽셀 마법사를 오른쪽으로 걷게 해 달라고 했다. 한 �
 
 생성 도구에 둘을 함께 주면 외형과 자세를 각각 구체적으로 전달할 수 있다. 발이 한두 픽셀 어긋났을 때도 어디를 고칠지 비교할 기준이 생긴다.
 
-## 2. 왜 골격을 주면 AI가 더 잘 그릴까?
+## 2. 왜 골격을 주면 원하는 자세를 만들기 쉬워질까?
 
 이미지 생성 연구를 찾아보니, 외형과 자세를 나눠 입력하는 방식은 이미 오래전부터 다뤄지고 있었다.
 
@@ -49,25 +49,25 @@ AI에게 픽셀 마법사를 오른쪽으로 걷게 해 달라고 했다. 한 �
 <PostImage
   src={`${IMAGE_URL_2026}/pixel-sprite-walk-skeleton-03.png`}
   alt="텍스트와 외형 참고만 줄 때는 관절 위치가 모호하고, 골격을 함께 줄 때는 관절 위치가 구체적이라는 것을 비교한 개념도"
-  caption="텍스트 기반 생성과 골격 가이드 기반 생성의 차이."
+  caption="텍스트 기반 생성과 골격 가이드 기반 생성의 차이. 자체 제작 개념도, Ma et al. (2017), Zhang et al. (2023) 참고. 동일 모델의 비교 실험 결과는 아님."
 />
 
-이처럼 이미지 생성 과정에 위치와 형태에 관한 정보를 조건으로 주는 것을 **Spatial Conditioning**(공간적 조건화)이라고 한다.
+이미지 생성 연구에서는 위치와 형태에 관한 정보를 생성 조건으로 활용하는 접근을 **공간적 조건화**(Spatial Conditioning)라고 부른다.
 
-2017년 발표된 [Pose Guided Person Image Generation](https://arxiv.org/abs/1705.09368)은 인물의 참고 이미지와 목표 자세를 따로 입력받아 새로운 자세의 인물 이미지를 생성하는 방법을 제안했다.
+2017년 발표된 [Pose Guided Person Image Generation](https://proceedings.neurips.cc/paper_files/paper/2017/hash/34ed066df378efacc9b924ec161e7639-Abstract.html)은 인물의 참고 이미지와 목표 자세를 따로 입력받아 새로운 자세의 인물 이미지를 생성하는 방법을 제안했다.
 
-2023년 발표된 [ControlNet](https://arxiv.org/abs/2302.05543)은 이런 공간적 제어를 확산 모델에 적용했다. 기존 이미지 생성 모델이 학습한 능력을 그대로 활용하면서 골격, 윤곽선, 깊이 정보 등을 별도의 조건으로 전달할 수 있게 설계했다.
+2023년 발표된 [ControlNet](https://openaccess.thecvf.com/content/ICCV2023/html/Zhang_Adding_Conditional_Control_to_Text-to-Image_Diffusion_Models_ICCV_2023_paper.html)은 사전 학습된 확산 모델에 공간적 조건을 처리하는 신경망을 추가해 인체 자세, 윤곽선, 깊이 정보 등으로 생성 결과를 제어하는 방법을 제안했다. 이번 작업처럼 골격을 참고 그림으로 제공하는 것과 구현은 다르지만, 원하는 자세를 공간 정보로 전달한다는 발상은 닮았다.
 
 흥미로운 점은 골격 자체에는 마법사의 모자 색이나 로브의 재질, 지팡이의 모양 같은 정보가 없다는 것이다. 반대로 캐릭터 참고 이미지 한 장에는 걷기 동작 전체의 관절 위치가 들어 있지 않다.
 
-입력마다 맡는 역할이 다르다.
+작업에 사용하는 자료마다 맡는 역할이 다르다.
 
 | 입력 자료 | 전달하는 정보 |
 |---|---|
 | 텍스트 프롬프트 | 어떤 캐릭터와 동작을 만들 것인가 |
 | 캐릭터 참고 이미지 | 외형, 색상, 체형, 복장 |
 | 골격 프레임 | 관절 위치, 자세, 신체 부위의 방향 |
-| 타이밍 정보 | 자세의 순서와 지속 시간 |
+| 타이밍 정보(동작 설계·재생용) | 자세의 순서와 지속 시간 |
 
 AI가 갑자기 그림을 더 잘 그리게 된 것이 아니라, 그려야 할 그림의 조건이 더 구체적으로 주어진 것이다.
 
@@ -79,19 +79,19 @@ AI가 갑자기 그림을 더 잘 그리게 된 것이 아니라, 그려야 할 
 
 2024년 CVPR에서 발표된 [Animate Anyone](https://arxiv.org/abs/2311.17117)은 캐릭터 애니메이션을 생성하기 위해 세 가지 역할을 구분했다.
 
-- ReferenceNet: 참고 이미지의 외형 정보를 유지한다.
-- Pose Guider: 목표 자세에 맞춰 캐릭터의 움직임을 제어한다.
+- ReferenceNet: 참고 이미지의 외형 정보를 유지하는 데 사용한다.
+- Pose Guider: 목표 자세에 맞춰 캐릭터의 움직임을 유도한다.
 - Temporal Modeling: 연속된 프레임 사이의 연결과 외형의 일관성을 개선한다.
 
-2023년의 [DreamPose](https://arxiv.org/abs/2304.06025)도 인물과 의상의 외형을 유지하면서 자세에 따라 움직이는 영상을 만들기 위해 이미지와 자세 정보를 함께 쓰고 시간적 일관성을 고려했다.
+2023년의 [DreamPose](https://arxiv.org/abs/2304.06025)도 인물과 의상의 외형을 유지하며 영상을 만들기 위해 참고 이미지와 연속된 인체 자세 정보를 활용했다.
 
 <PostImage
   src={`${IMAGE_URL_2026}/pixel-sprite-walk-skeleton-04.png`}
   alt="외형 정보, 자세 정보, 시간적 일관성 세 가지가 합쳐져 일관된 캐릭터 애니메이션이 되는 과정을 그린 개념도"
-  caption="외형, 자세, 시간적 일관성을 구분한 캐릭터 애니메이션 생성 원리."
+  caption="외형, 자세, 시간적 일관성을 구분한 캐릭터 애니메이션 생성 원리. 자체 제작 개념도, Hu et al. (2024) 참고. 실제 프로젝트 모델 구조도는 아님."
 />
 
-이번 프로젝트에서 이런 연구 모델을 직접 구현한 것은 아니다. 하지만 캐릭터의 외형과 움직임을 나눠 제공하고, 여러 프레임을 함께 검토한다는 점에서 접근 방식이 닮았다.
+이번 프로젝트에서 이런 연구 모델을 직접 구현한 것은 아니다. 하지만 외형과 자세를 나눠 전달하고 프레임 사이의 일관성을 중요하게 본다는 점에서 공통점이 있었다. 논문에서는 이를 위한 모델을 학습했고, 이번 작업에서는 참고 그림과 골격을 제공한 뒤 완성 프레임을 반복 재생해 확인했다.
 
 골격은 자세의 변화를 구체적으로 알려 준다. 다만 골격을 준다고 해서 로브의 흔들림이나 색상 변화, 픽셀 깜빡임까지 저절로 해결되지는 않는다. 그래서 생성 후 프레임 검수도 여전히 필요했다.
 
@@ -114,7 +114,7 @@ AI가 갑자기 그림을 더 잘 그리게 된 것이 아니라, 그려야 할 
 <PostImage
   src={`${IMAGE_URL_2026}/pixel-sprite-walk-skeleton-06.png`}
   alt="같은 32×32px 격자에서 기준 프레임과 왼쪽 신발이 2px 올라간 프레임을 비교한 픽셀 도식"
-  caption="동일한 32×32px 좌표계에서 발 위치가 2px 달라지는 경우의 비교."
+  caption="동일한 32×32px 좌표계에서 발 위치가 2px 달라지는 경우의 비교. 자체 제작 설명용 예시. 실제 프로젝트의 정량 평가 결과는 아님."
 />
 
 골격은 생성 전에는 자세를 전달하는 자료였고, 생성 후에는 이런 작은 위치 차이를 찾아내는 기준이 됐다.
@@ -246,18 +246,18 @@ reduced.save("mage-walk-00.png")
   links={[
     {
       title: 'Ma et al., Pose Guided Person Image Generation, NeurIPS 2017',
-      url: 'https://arxiv.org/abs/1705.09368',
+      url: 'https://proceedings.neurips.cc/paper_files/paper/2017/hash/34ed066df378efacc9b924ec161e7639-Abstract.html',
     },
     {
       title: 'Zhang, Rao, Agrawala, Adding Conditional Control to Text-to-Image Diffusion Models (ControlNet), ICCV 2023',
-      url: 'https://arxiv.org/abs/2302.05543',
+      url: 'https://openaccess.thecvf.com/content/ICCV2023/html/Zhang_Adding_Conditional_Control_to_Text-to-Image_Diffusion_Models_ICCV_2023_paper.html',
     },
     {
       title: 'Hu et al., Animate Anyone: Consistent and Controllable Image-to-Video Synthesis for Character Animation, CVPR 2024',
       url: 'https://arxiv.org/abs/2311.17117',
     },
     {
-      title: 'Karras et al., DreamPose: Fashion Video Synthesis with Stable Diffusion, ICCV 2023',
+      title: 'Karras et al., DreamPose: Fashion Image-to-Video Synthesis via Stable Diffusion, ICCV 2023',
       url: 'https://arxiv.org/abs/2304.06025',
     },
   ]}
