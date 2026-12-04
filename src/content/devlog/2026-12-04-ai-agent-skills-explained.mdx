@@ -1,0 +1,120 @@
+---
+title: 'AI 에이전트 스킬이란 무엇일까?'
+description: 'PixelFX, Agent Sprite Forge, fal-gamedev처럼 하는 일이 다른 도구가 모두 스킬로 불리는 이유를 정리했다. SKILL.md의 구조와 점진적 정보 노출, 스킬과 도구의 역할 차이, 공개 스킬에서 재사용할 수 있는 것을 스프라이트 검수 예시로 살펴본다.'
+pubDate: '2026-12-04'
+updatedDate: '2026-12-04'
+tags: ['AI', '에이전트 스킬', '게임 개발', '픽셀 아트']
+---
+
+import ImageCollage from '../../components/ImageCollage.astro';
+import PostImage from '../../components/PostImage.astro';
+import References from '../../components/References.astro';
+import { IMAGE_URL_2026 } from '../../consts';
+
+게임 개발에 쓸 수 있는 AI 스킬을 찾다 보니 주문 이펙트를 만드는 PixelFX도 있고, 캐릭터의 움직임을 만드는 Agent Sprite Forge도 있었다. 초원 배경을 하늘, 중경, 전경으로 나눠 만드는 `fal-gamedev`도 있었다. 하는 일은 서로 다른데 모두 스킬이라고 부른다. 스킬이란 무엇일까?
+
+<ImageCollage
+  images={[
+    { src: `${IMAGE_URL_2026}/ai-agent-skills-explained-01.gif`, alt: '불꽃, 폭포, 소용돌이 등 픽셀 아트 이펙트를 한 화면에서 재생하는 PixelFX 데모' },
+    { src: `${IMAGE_URL_2026}/ai-agent-skills-explained-02.gif`, alt: '검사 아리아의 대기, 걷기, 달리기, 공격, 점프, 피격 동작을 재생하는 Agent Sprite Forge 데모' },
+    { src: `${IMAGE_URL_2026}/ai-agent-skills-explained-03.gif`, alt: '시작 이미지에서 만든 Retro Diffusion의 걷기 애니메이션' },
+  ]}
+  caption="AI 에이전트 스킬 데모. PixelFX, Agent Sprite Forge, Retro Diffusion으로 만든 픽셀 아트 이펙트와 캐릭터 동작이다."
+/>
+
+## 1. 스킬은 작업 절차와 자료를 한데 묶은 폴더다
+
+에이전트 스킬은 **어떤 요청에 쓰는지, 작업을 어떤 순서로 하는지, 그때 어떤 파일이나 도구를 쓰는지**를 한 폴더에 묶어 둔 것이다. 에이전트는 스킬의 이름과 설명을 보고 지금 요청에 맞는지 판단한다. 스킬을 고르면 `SKILL.md`의 작업 지침을 읽고, 세부 자료는 필요한 단계에서 열어 본다.
+
+예전 Claude Code에서는 반복해서 쓸 프롬프트를 `.claude/commands/`에 저장해 두고 슬래시 명령으로 불렀다. 스킬은 작업 지침과 함께 실행 코드, 참고 문서, 샘플 파일도 묶어 둘 수 있다. Claude가 요청에 맞춰 스킬을 고를 수도 있고, 사용자가 `/스킬이름`으로 직접 부를 수도 있다.
+
+Anthropic은 2025년 10월 16일 에이전트 스킬을 발표했고, 같은 해 12월 18일에는 여러 도구에서 같은 형식을 쓸 수 있도록 공개 표준으로 내놨다.
+
+## 2. 스킬 폴더의 구성
+
+Agent Skills 공식 명세에서 **필수 파일은 `SKILL.md` 하나**다. `scripts/`, `references/`, `assets/`는 명세가 예로 든 세 폴더다. 필요한 파일은 `SKILL.md` 옆에 바로 두거나, 작업에 맞는 이름으로 폴더를 만들어 넣으면 된다. 공개 표준과 Claude Code 공식 문서, Anthropic의 공개 스킬에서 볼 수 있는 구성을 모아 보면 다음과 같다.
+
+```text
+my-skill/
+├── SKILL.md          # 필수 파일
+├── scripts/          # 실행 코드
+├── references/       # 상세 참고 문서
+├── assets/           # 이미지, 템플릿, 데이터
+├── reference.md      # 폴더 최상위에 둔 참고 문서
+├── examples.md       # 폴더 최상위에 둔 사용 예시
+├── evals/            # 스킬을 평가할 테스트 케이스
+├── templates/        # 결과물 제작에 쓸 템플릿
+├── agents/           # 하위 에이전트에 전달할 작업 지침
+└── eval-viewer/      # 평가 결과를 검토하는 도구
+```
+
+각 파일, 폴더에 담기는 파일들의 내용은 다음과 같다.
+
+| 파일 또는 폴더 | 담는 내용 |
+| --- | --- |
+| `SKILL.md` | 맨 위 YAML 영역에 `name`과 `description`을 적는다. `description`에는 스킬이 무엇을 하고 언제 쓰이는지 쓴다. 아래 마크다운 본문에는 작업 순서와 필요한 파일의 상대 경로를 적는다. |
+| `scripts/` | 에이전트가 실행할 코드. PNG 크기나 투명도를 검사하는 스크립트가 여기에 들어간다. |
+| `references/` | 작업 중 필요할 때 읽는 규격이나 기준 문서. 스프라이트 종류별 허용 크기처럼 자세한 기준을 담는다. |
+| `assets/` | 작업에 쓰는 샘플 이미지, 템플릿, 데이터 파일. 비교용 PNG나 게임 팔레트 데이터를 둘 수 있다. |
+| `reference.md`, `examples.md` | Claude Code 공식 문서에 나오는 보조 파일. 상세 규격이나 사용 예시를 `SKILL.md`와 같은 위치에 둔다. |
+| `evals/` | 스킬을 평가하는 테스트 케이스. Claude Code 문서의 `evals/evals.json`에는 테스트 요청, 입력 파일, 기대 동작을 적는다. |
+| `templates/` | 결과물의 출발점이 되는 파일. Anthropic의 `algorithmic-art` 스킬은 `templates/viewer.html`을 바탕으로 인터랙티브 작품을 만든다. |
+| `agents/` | 특정 역할을 맡은 하위 에이전트가 읽는 지침. Anthropic의 `skill-creator` 스킬은 `agents/grader.md`에 결과물 채점 방법을 담아 둔다. |
+| `eval-viewer/` | 평가 결과를 검토하는 도구. `skill-creator`는 이 폴더의 스크립트로 사람이 결과를 확인할 HTML 보고서를 만든다. |
+
+예를 들어 투명 PNG를 검수하는 스킬을 만든다면, `SKILL.md`에는 **이미지 종류를 확인하고, 규격을 읽고, 검사 코드를 실행한다**는 순서를 적는다. 스프라이트별 허용 크기는 `references/sprite-spec.md`에 두고, 실제 PNG의 크기와 투명도를 확인하는 코드는 `scripts/check_png.py`에 넣는다. 이렇게 해 두면 다음 스프라이트를 검수할 때도 같은 기준과 검사 코드를 다시 쓸 수 있다.
+
+## 3. 에이전트는 필요한 부분부터 읽는다
+
+스킬의 지침과 자료는 작업에 필요한 시점에 열린다. 에이전트는 먼저 스킬의 이름과 설명을 살펴보고, 요청에 맞는 스킬을 고르면 `SKILL.md` 본문을 읽는다. 그다음 작업에 필요한 참고 문서를 열거나 스크립트를 실행한다. 이렇게 정보를 단계적으로 불러오는 방식을 **점진적 정보 노출**(Progressive Disclosure)이라고 한다.
+
+“이 스프라이트 시트가 규격에 맞는지 봐 줘”라고 요청하면, 에이전트는 스킬의 내용을 다음 순서로 사용한다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/ai-agent-skills-explained-04.png`}
+  alt="사용자, 에이전트, 스킬 폴더, 규격 문서, 검사 스크립트 사이의 시퀀스 다이어그램. 에이전트가 스킬 이름과 설명을 확인하고, 검수 요청을 받으면 SKILL.md를 읽고, 시트에 적용할 규격을 읽은 뒤 검사 스크립트를 실행해 결과를 사용자에게 알린다."
+/>
+
+같은 검수 스킬에 캐릭터, 아이콘, 주문 이펙트 규격이 들어 있다고 해 보자. 캐릭터 시트를 검수할 때는 `SKILL.md`의 공통 절차를 읽고, 캐릭터 규격에서 셀 크기와 배경 투명도 기준을 가져온다. 다음에 주문 이펙트 시트를 검수할 때는 같은 검사 코드를 쓰면서 그 이펙트에 적용할 규격을 읽는다. 스킬에 여러 작업의 자료를 함께 두어도 에이전트는 이번 요청에 필요한 내용만 골라 쓸 수 있다.
+
+## 4. 스킬은 지시를 담고, 도구는 일을 한다
+
+PixelFX 저장소를 열어 보면 에이전트가 읽는 작업 지침, 이펙트의 모양과 움직임을 정의하는 소스 코드, 그 코드를 실행하는 도구가 각각 어디에 있는지 알 수 있다. 설명에 필요한 파일과 폴더만 추리면 다음과 같다.
+
+```text
+pixelfx/
+├─ skills/pixelfx/
+│  └─ SKILL.md                 에이전트가 읽는 작업 절차
+├─ docs/
+│  ├─ CATALOG.md               기존 이펙트 목록
+│  └─ AUTHORING.md             새 이펙트 작성 규칙과 품질 기준
+├─ src/
+│  ├─ core/                    여러 이펙트가 공유하는 그리기 코드
+│  └─ fx/ice/frost-nova.js     얼음이 퍼지는 이펙트의 동작 코드
+└─ tools/
+   ├─ list.mjs                 기존 이펙트 검색
+   ├─ new.mjs                  새 이펙트의 초안 파일 생성
+   ├─ render.mjs               미리보기 렌더링과 스프라이트 시트 내보내기
+   └─ check.mjs                캔버스 범위와 반복 재생 이음새 등 검사
+```
+
+“Unity에서 쓸 얼음 폭발 이펙트를 만들어줘”라고 요청했다고 해 보자. `SKILL.md`에는 비슷한 이펙트를 먼저 검색하고, 후보를 렌더링해 직접 확인한 뒤 고르라는 절차가 적혀 있다. 에이전트가 기존 `frost-nova`를 고르면 `render.mjs`에 이펙트 이름과 `--sheet` 옵션을 넘긴다. `frost-nova.js`는 얼음이 프레임마다 어떻게 퍼지는지 정의하고, `render.mjs`는 그 코드를 실행해 투명 배경의 PNG 스프라이트 시트와 프레임 위치·재생 시간이 담긴 JSON을 저장한다.
+
+새 이펙트가 필요하면 `SKILL.md`는 초안을 만들고, 렌더링한 이미지를 보고, 수정한 뒤 다시 렌더링하라고 안내한다. 에이전트는 미리보기를 보고 얼음 조각이 너무 작아 잘 안 보이는지 판단하고, `check.mjs`는 픽셀이 캔버스 밖으로 나가는지, 반복 재생에 이음새가 생기는지 등을 검사한다. 제작과 검수 순서가 `SKILL.md`에 남아 있으니, 다음에 번개 이펙트를 만들 때도 같은 절차와 도구를 다시 쓸 수 있다.
+
+## 5. 스킬을 가져오면 무엇을 재사용할 수 있을까?
+
+공개 스킬에서 먼저 볼 곳은 `SKILL.md`다. 거기에 **무슨 입력을 받고, 어떤 순서로 처리하고, 결과가 맞는지 어떻게 확인하는지**가 드러난다. 예를 들어 [`fal-gamedev`](https://github.com/fal-ai-community/skills/blob/main/skills/fal-gamedev/SKILL.md)처럼 배경을 하늘부터 그린 뒤 앞쪽 레이어를 만드는 순서는 다른 프로젝트에서도 쓸 수 있다. 가로세로 비율이나 파일 이름은 프로젝트에 맞게 바꾸고, 생성에 쓰는 서비스나 CLI도 환경에 맞춰 고르면 된다.
+
+쇼츠에서 여러 픽셀 아트 도구를 먼저 보여 준 이유도 여기에 있다. 데모를 보면 어떤 그림이 나오는지 알 수 있고, 스킬을 열어 보면 그 그림을 만들기 위해 **어떤 자료를 준비하고 어떤 순서로 작업했는지** 따라갈 수 있다.
+
+<References
+  links={[
+    { title: 'Anthropic · Introducing Agent Skills', url: 'https://claude.com/resources/articles/skills' },
+    { title: 'Agent Skills · 공개 규격', url: 'https://agentskills.io/specification' },
+    { title: 'Claude Code · 스킬 문서', url: 'https://code.claude.com/docs/en/skills' },
+    { title: 'PixelFX README', url: 'https://github.com/patch-gg/pixelfx#readme' },
+    { title: 'Agent Sprite Forge README', url: 'https://github.com/0x0funky/agent-sprite-forge#readme' },
+    { title: 'Retro Diffusion API 가이드', url: 'https://retrodiffusion.ai/app/guide/api' },
+  ]}
+/>
