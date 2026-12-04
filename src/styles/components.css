@@ -431,6 +431,7 @@ a.jg-repo-card:focus-visible { outline: 2px solid var(--focus-ring); outline-off
   grid-row: span 2;
   aspect-ratio: auto;
 }
+.jg-image-collage__item .jg-zoom { height: 100%; }
 .jg-image-collage__item img {
   position: absolute;
   inset: 0;
@@ -440,4 +441,38 @@ a.jg-repo-card:focus-visible { outline: 2px solid var(--focus-ring); outline-off
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--card);
+}
+
+/* 이미지 확대: PostImage, ImageCollage의 이미지를 누르면 DevlogPost의 jg-lightbox에서 잘리지 않은 원본을 크게 본다. */
+.jg-zoom {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.jg-zoom:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-md); }
+.jg-lightbox {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: var(--space-6) var(--space-4);
+  border: 0;
+  cursor: zoom-out;
+}
+.jg-lightbox[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+.jg-lightbox__img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
 }

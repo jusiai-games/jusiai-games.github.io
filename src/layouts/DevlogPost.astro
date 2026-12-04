@@ -39,7 +39,32 @@ const { title, description, pubDate, updatedDate, heroImage, tags = [] } = Astro
       <slot />
     </div>
   </article>
+  <dialog class="jg-lightbox jg-night" aria-label="크게 본 이미지">
+    <img class="jg-lightbox__img" alt="" />
+    <button type="button" class="jg-btn jg-btn--sm">닫기</button>
+  </dialog>
 </BaseLayout>
+
+<script>
+  const lightbox = document.querySelector<HTMLDialogElement>('.jg-lightbox');
+  const zoomed = lightbox?.querySelector('img');
+  if (lightbox && zoomed) {
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-zoom]')) {
+      button.addEventListener('click', () => {
+        const source = button.querySelector('img');
+        if (!source) return;
+        zoomed.src = source.currentSrc || source.src;
+        zoomed.alt = source.alt;
+        // 작은 픽셀 아트를 화면에 맞춰 키우면 보간 때문에 흐려진다. 키울 때만 보간을 끈다.
+        const scale = Math.min(innerWidth / source.naturalWidth, innerHeight / source.naturalHeight);
+        zoomed.classList.toggle('jg-pixel', scale > 1);
+        lightbox.showModal();
+      });
+    }
+    // 이미지, 바깥, 닫기 버튼 어디를 눌러도 닫는다. Esc는 dialog가 처리한다.
+    lightbox.addEventListener('click', () => lightbox.close());
+  }
+</script>
 
 <style>
   .post {

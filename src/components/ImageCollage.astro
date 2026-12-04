@@ -22,7 +22,15 @@ const wideCount = [0, 4, 2][images.length % 3];
     {
       images.map((image, index) => (
         <div class:list={['jg-image-collage__item', { 'jg-image-collage__item--wide': index < wideCount }]}>
-          <img src={image.src} alt={image.alt} loading="lazy" decoding="async" />
+          <button
+            type="button"
+            class="jg-zoom"
+            data-zoom
+            aria-haspopup="dialog"
+            aria-label={image.alt ? undefined : '이미지 크게 보기'}
+          >
+            <img src={image.src} alt={image.alt} loading="lazy" decoding="async" />
+          </button>
         </div>
       ))
     }

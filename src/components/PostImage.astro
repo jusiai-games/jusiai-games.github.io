@@ -13,6 +13,8 @@ const { src, alt, caption } = Astro.props;
 ---
 
 <figure class="jg-post-image">
-  <img src={src} alt={alt} loading="lazy" decoding="async" />
+  <button type="button" class="jg-zoom" data-zoom aria-haspopup="dialog" aria-label={alt ? undefined : '이미지 크게 보기'}>
+    <img src={src} alt={alt} loading="lazy" decoding="async" />
+  </button>
   {caption && <figcaption class="jg-media-caption">{caption}</figcaption>}
 </figure>
