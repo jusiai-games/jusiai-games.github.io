@@ -2,17 +2,19 @@
 /**
  * 본문 안 이미지 한 장. MDX에서 사용:
  * <PostImage src={`${IMAGE_URL_2026}/file.jpg`} alt="이미지 설명" caption="캡션" />
+ * backdrop: 이미지를 night-deep 판 위에 놓고 높이를 제한한다. 어두운 도식, 세로로 긴 게임 화면에 쓴다.
  */
 interface Props {
   src: string;
   alt: string;
   caption?: string;
+  backdrop?: boolean;
 }
 
-const { src, alt, caption } = Astro.props;
+const { src, alt, caption, backdrop = false } = Astro.props;
 ---
 
-<figure class="jg-post-image">
+<figure class:list={['jg-post-image', { 'jg-post-image--backdrop': backdrop }]}>
   <button type="button" class="jg-zoom" data-zoom aria-haspopup="dialog" aria-label={alt ? undefined : '이미지 크게 보기'}>
     <img src={src} alt={alt} loading="lazy" decoding="async" />
   </button>

@@ -21,6 +21,7 @@
   --moon-gray: #b7bcc8; /* night-desk 위 캡션 */
   --on-accent: #2d3343; /* butter-gold·peach-coral·home-cream 면 위 글자. 두 테마 공통 */
   --neon-red: #c9434c; /* 신호 전용, 작게, 한 화면에 하나 */
+  --night-deep: #131a28; /* night-desk보다 어두운 판. 본문 이미지 backdrop 전용 */
 
   /* 역할 (Blog Light) */
   --surface: #fffcf4;

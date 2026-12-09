@@ -432,6 +432,31 @@ a.jg-repo-card:focus-visible { outline: 2px solid var(--focus-ring); outline-off
   aspect-ratio: auto;
 }
 .jg-image-collage__item .jg-zoom { height: 100%; }
+
+/* backdrop: 배경이 칠해진 도식과 게임 화면을 night-deep 판 위에 놓아 두 테마 모두에서 본문 바탕과 구분한다. */
+.jg-post-image--backdrop .jg-zoom,
+.jg-image-collage--backdrop .jg-image-collage__grid {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--night-deep);
+}
+.jg-post-image--backdrop img {
+  width: auto;
+  max-width: 100%;
+  max-height: min(70vh, 560px);
+  margin-inline: auto;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+}
+/* 판 안에서는 세로로 긴 게임 화면이 잘리지 않도록 칸에 맞춰 줄인다. */
+.jg-image-collage--backdrop .jg-image-collage__item img {
+  object-fit: contain;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+}
 .jg-image-collage__item img {
   position: absolute;
   inset: 0;

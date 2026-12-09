@@ -2,13 +2,15 @@
 /**
  * 본문 안 이미지 여러 장. 칸에 맞춰 이미지를 자릅니다. MDX에서 사용:
  * <ImageCollage images={[{ src: `${IMAGE_URL_2026}/file.jpg`, alt: '설명' }, …]} caption="캡션" />
+ * backdrop: 칸을 night-deep 판으로 바꾸고 이미지를 자르지 않고 다 보여 준다.
  */
 interface Props {
   images: { src: string; alt: string }[];
   caption?: string;
+  backdrop?: boolean;
 }
 
-const { images, caption } = Astro.props;
+const { images, caption, backdrop = false } = Astro.props;
 if (images.length < 2) {
   throw new Error('ImageCollage에는 이미지가 두 장 이상 필요합니다. 한 장은 PostImage를 쓰세요.');
 }
@@ -17,7 +19,7 @@ if (images.length < 2) {
 const wideCount = [0, 4, 2][images.length % 3];
 ---
 
-<figure class="jg-image-collage">
+<figure class:list={['jg-image-collage', { 'jg-image-collage--backdrop': backdrop }]}>
   <div class:list={['jg-image-collage__grid', { 'jg-image-collage__grid--feature': images.length === 3 }]}>
     {
       images.map((image, index) => (
