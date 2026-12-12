@@ -1,0 +1,322 @@
+---
+title: '적 150마리 전투를 가볍게 만든 네 가지'
+description: '적 150마리가 몰려오면 끊기던 전투를 프로파일러로 재고, 데미지 숫자 캐싱, 오브젝트 풀링, 공간 격자, 숨은 할당 제거로 게임 루프 시간과 GC 할당을 줄인 과정을 정리했다.'
+pubDate: '2026-12-13'
+updatedDate: '2026-12-13'
+tags: ['유니티', '최적화', '프로파일러', '오브젝트 풀링', 'GC']
+---
+
+import ImageCollage from '../../components/ImageCollage.astro';
+import PostImage from '../../components/PostImage.astro';
+import { IMAGE_URL_2026 } from '../../consts';
+
+지금 만드는 게임은 적이 떼로 몰려들진 않지만, 퍼포먼스 최적화를 위해 적이 많은 상황을 만들어 봤다. 적이 150마리쯤 되면 화면이 눈에 띄게 끊겼다. 프로파일러로 원인을 찾아 네 가지를 고쳤고, 게임 화면과 동작은 그대로 둔 채 가벼워졌다.
+
+- 게임 루프(PlayerLoop): 9.5ms → 7.3ms
+- 게임 코드 GC 할당: 프레임당 16.1KB → 1.8KB
+- 60fps 예산(16.7ms)을 넘는 프레임: 61% → 16%
+
+<PostImage
+  src={`${IMAGE_URL_2026}/unity-battle-performance-optimization-01.gif`}
+  alt="마법사 앞으로 슬라임 떼가 몰려오는 전투 장면"
+  backdrop
+  caption="측정 장면과 같은 전투. 적 150마리가 마법사에게 몰려온다."
+/>
+
+## 프로파일러 레코더로 측정 결과 비교
+
+"빨라진 것 같다"는 느낌만으로는 비교할 수 없어서, 같은 상황을 매번 똑같이 재현하는 스트레스 시나리오를 만들었다. 살아 있는 적은 항상 150마리로 유지했다(체력이 20이라 초당 약 11마리가 죽고 다시 나온다). 준비 3초, 측정 10초, 프로파일러 4초로 돌리고, 변경 전과 후를 각각 2번씩 재서 평균을 냈다.
+
+측정에서는 `ProfilerRecorder`로 프레임 시간과 프레임당 할당량을 기록하고, Profiler 계층 데이터를 코드로 읽어 함수별 시간과 할당을 뽑았다.
+
+에디터 Play Mode의 FPS에는 Hierarchy와 Inspector 창을 갱신하는 에디터 비용이 섞여 있다. 변경 전에는 게임 쪽(PlayerLoop)과 에디터 쪽(EditorLoop)이 9.5ms 대 9.2ms로 거의 반반이었다. 그래서 효과는 빌드에서도 남는 PlayerLoop 숫자로 판단했다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/unity-battle-performance-optimization-02.png`}
+  alt="변경 전 Profiler Hierarchy. PlayerLoop 9.53ms, EditorLoop 9.06ms"
+  caption="변경 전. PlayerLoop와 EditorLoop가 거의 반반이다."
+/>
+
+<PostImage
+  src={`${IMAGE_URL_2026}/unity-battle-performance-optimization-03.png`}
+  alt="변경 후 Profiler Hierarchy. PlayerLoop 7.39ms, EditorLoop 7.50ms"
+  caption="변경 후. PlayerLoop가 9.53ms에서 7.39ms로 줄었다."
+/>
+
+캡처의 GC Alloc 칸(57.3KB → 49.1KB)에는 에디터에서만 생기는 할당이 섞여 있다. 본문의 16.1KB → 1.8KB는 측정 스크립트가 에디터 전용 샘플을 빼고 게임 코드의 할당만 모은 값이다.
+
+이제 게임을 느리게 만든 원인을 하나씩 살펴보자.
+
+## 범인 1. 같은 숫자를 매번 새로 그리던 데미지 팝업
+
+데미지 숫자는 뜰 때마다 픽셀을 계산하고, `new Texture2D`를 만들어 칠한 뒤 `Apply()`로 GPU에 올렸다. 그다음 스프라이트와 이미지 오브젝트를 만들고, 약 0.5초 뒤에 전부 지웠다.
+
+<ImageCollage
+  images={[
+    { src: `${IMAGE_URL_2026}/unity-battle-performance-optimization-04.png`, alt: '슬라임 떼 위로 같은 데미지 숫자 5가 수십 개 겹쳐 뜬 장면' },
+    { src: `${IMAGE_URL_2026}/unity-battle-performance-optimization-05.png`, alt: '불꽃 공격을 맞은 슬라임 떼 위로 데미지 숫자 2가 수십 개 쌓인 장면' },
+  ]}
+  caption="한 번에 여러 마리를 때리면 같은 숫자가 수십 개씩 뜬다."
+/>
+
+그런데 피해량 종류는 몇 가지뿐이다. 그래서 피해량과 숫자 종류를 키로 하는 `Dictionary<(int Damage, bool Falling), Sprite>`에 그림을 저장해 두고, 처음 나온 피해량일 때만 새로 그린다.
+
+```csharp
+// 피해량과 숫자 종류(떨어지는 숫자인지)를 키로 숫자 그림을 저장해 두는 캐시
+private readonly Dictionary<(int Damage, bool Falling), Sprite> _numbers = new();
+
+private Sprite NumberSprite(int damage, bool falling)
+{
+    // 캐시에서 꺼내기: 이미 그린 피해량이면 저장해 둔 스프라이트를 그대로 돌려준다
+    if (_numbers.TryGetValue((damage, falling), out var sprite))
+    {
+        return sprite;
+    }
+
+    // 캐시에 없을 때만 여기로 온다: 픽셀을 계산해 새로 그린다
+    var pixels = falling ? DamageNumber.DrawFalling(damage) : DamageNumber.Draw(damage);
+    // ... Texture2D 생성, SetPixel, Apply
+    sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f));
+
+    // 캐시에 넣기: 다음에 같은 피해량이 나오면 위의 TryGetValue에서 바로 꺼내 쓴다
+    _numbers.Add((damage, falling), sprite);
+    return sprite;
+}
+```
+
+숫자 오브젝트는 `ObjectPool<T>`로 재사용한다. 오브젝트는 처음 한 번만 만들고, 꺼낼 때는 스프라이트와 위치만 바꾼다. 재사용한 오브젝트는 `SetAsLastSibling()`으로 맨 위로 올려 그리는 순서를 전과 같게 맞췄다.
+
+불티 위치를 계산하던 `DamageNumber.Sparks`도 고쳤다. 원래는 부를 때마다 `new List`를 만들어 돌려줬는데, 이제는 호출하는 쪽이 가진 리스트를 비우고 다시 채운다. 캐싱하면서 숨은 할당도 하나 걷어낸 셈이다.
+
+결과가 같은 일을 반복한다면 처음 한 번만 계산해 저장해 두는 캐싱이 가장 싸고 효과가 크다.
+
+## 범인 2. 만들고 부수기를 반복하던 오브젝트
+
+적, 투사체, 이펙트, 보상 코인은 잠깐 쓰이고 사라지는데, 매번 `Instantiate`로 만들고 `Destroy`로 부쉈다. 적 하나에는 체력바 이미지 3개도 딸려 있었다. 이것들을 Unity 내장 `ObjectPool<T>`에 넣어 두고, 다 쓰면 꺼 두었다가 다시 꺼내 쓰게 바꿨다. 볼링장이 손님마다 새 신발을 만들지 않고 반납된 신발을 다시 빌려주는 것과 같다.
+
+```csharp
+_pool = new ObjectPool<EnemyController>(
+    CreateEnemy, // 풀이 비었을 때만 새로 만든다
+    actionOnRelease: enemy => enemy.gameObject.SetActive(false) // 반납하면 꺼 둔다
+);
+
+var enemy = _pool.Get(); // 꺼내기
+_pool.Release(enemy); // 반납하기 (Destroy 대신)
+```
+
+측정에서 `Instantiate` 시간은 0.21ms에서 0ms가 됐다. 보스는 스테이지에 한 번만 나오고 이름표도 달라서 그대로 두었다. 시전 이펙트와 프로스트 꼬리처럼 정해진 시간 뒤에 지우던 이펙트도 `Destroy(Instantiate(...), 시간)` 대신 공용 풀(`TimedEffects`)이 남은 시간을 세다가 반납하게 바꿨다.
+
+풀링하면서 생긴 문제는 상태 되돌리기였다. 적은 죽을 때 커지면서 투명해지는데, 그 상태 그대로 다시 꺼내면 투명한 적이 나온다. 그래서 처음 만들 때 색, 스프라이트 켜짐 상태 같은 원래 값을 기억해 두고, 꺼낼 때마다 되돌린다.
+
+```csharp
+private void Restore()
+{
+    for (var i = 0; i < _renderers.Length; i++)
+    {
+        _renderers[i].color = _colors[i]; // 죽을 때 투명해진 색 복구
+        _renderers[i].enabled = _enabled[i];
+    }
+
+    transform.localScale = Vector3.one; // 죽을 때 커진 크기 복구
+    _body.transform.localPosition = _bodyPosition;
+    _chill.Clear();
+    _body.SetPropertyBlock(_chill); // 셰이더 값(냉기) 초기화
+}
+```
+
+죽음과 피격 시간도 처음 값으로 돌리고, 반납할 때 끊은 전투 이벤트 구독은 꺼낼 때 다시 잇는다.
+
+순서도 중요하다. 꺼진 오브젝트를 켠 뒤에 옮기면 켜진 한순간 예전 자리에서 충돌이 날 수 있으므로 켜기 전에 위치부터 옮긴다.
+
+```csharp
+enemy.transform.SetPositionAndRotation(position, Quaternion.identity); // 켜기 전에 옮긴다
+enemy.gameObject.SetActive(true);
+enemy.Initialize(_field, health, speedScale, Vary(_rewardVariance), bossName, pool);
+```
+
+풀링은 만들기 비용을 초기화 비용으로 바꾸는 일이다. 무엇이 바뀌는지 빠짐없이 아는 게 핵심이다.
+
+## 범인 3. 모든 적과 비교하던 밀어내기
+
+적끼리 겹치지 않게 밀어내는 `EnemyCrowd.Push`는 적 하나마다 모든 적과 거리를 쟀다. 150마리면 프레임당 약 2만 2천 번이다. 적이 2배가 되면 계산은 4배가 되는데, 실제로 힘을 주는 건 가까이 있는 몇 마리뿐이다.
+
+```csharp
+public Vector2 Push(Enemy enemy)
+{
+    var force = Vector2.zero;
+    foreach (var other in _roster.Enemies) // 모든 적과 비교 (이 foreach가 범인 4이기도 하다)
+    {
+        if (other == enemy || other.State == EnemyState.Dead)
+        {
+            continue;
+        }
+
+        var offset = enemy.Position - other.Position;
+        var scaled = new Vector2(offset.x / _spacing.x, offset.y / _spacing.y);
+        var distance = scaled.magnitude;
+        if (distance <= 0f || distance >= 1f)
+        {
+            continue;
+        }
+
+        force += scaled / distance * (1f - distance);
+    }
+    // ...
+}
+```
+
+해결책으로 전장을 적 간격(가로 1.8 × 세로 1.2) 크기의 칸으로 나누고, 각 적을 위치에 따라 칸에 담았다. 칸 크기가 간격과 같으니 힘을 줄 수 있는 이웃은 반드시 자기 칸과 주변 8칸 안에 있다. 밀어낼 때는 이 9칸의 적만 비교한다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/unity-battle-performance-optimization-06.gif`}
+  alt="왼쪽은 적 하나에서 모든 슬라임으로 흰 선이 뻗은 장면, 오른쪽은 노란 9칸 안의 슬라임에만 선이 남은 장면"
+  caption="선 하나가 비교 한 번이고, 빨간 선은 실제로 밀어내는 적이다. 변경 전에는 154번, 변경 후에는 9칸 안의 46번만 비교한다."
+/>
+
+```csharp
+public Vector2 Push(Enemy enemy)
+{
+    if (_stale)
+    {
+        Rebuild(); // 프레임의 첫 Push에서 한 번만 칸을 다시 채운다
+    }
+
+    var force = Vector2.zero;
+    var cell = CellOf(enemy.Position);
+    for (var x = -1; x <= 1; x++)
+    {
+        for (var y = -1; y <= 1; y++)
+        {
+            if (!_cells.TryGetValue(new Vector2Int(cell.x + x, cell.y + y), out var neighbors))
+            {
+                continue;
+            }
+
+            for (var i = 0; i < neighbors.Count; i++)
+            {
+                // ... 비교 로직은 전과 같다
+            }
+        }
+    }
+    // ...
+}
+```
+
+칸 정보는 프레임마다 한 번 새로 만든다. `LateUpdate`에서 칸 정보를 낡았다고 표시해 두고, 다음 프레임에 처음 `Push`가 불릴 때 다시 채운다. 칸마다 둔 리스트는 지우지 않고 비워서 재사용한다.
+
+`EnemyController.Update` 전체는 2.43ms에서 0.96ms가 됐다(범인 4의 할당 제거 효과도 합친 값). 대신 프레임 도중에 새로 나온 적은 다음 프레임부터 밀어내기에 들어가고(약 0.016초 늦음), 칸 경계에서 놓칠 수 있는 건 힘이 거의 0인 먼 이웃뿐이다. 칸 경계를 사이에 둔 이웃도 밀어내는지, `Refresh()` 뒤에 새 이웃이 반영되는지 확인하는 테스트 2개를 추가했다.
+
+## 범인 4. foreach 한 줄의 숨은 할당
+
+가장 의외였던 범인은 평범한 foreach 한 줄이었다. `EnemyController.Update` 할당 11.1KB의 대부분이 범인 3에서 본 `Push` 안의 foreach에서 나왔다. 적마다 `Push`를 부르니 이 foreach가 프레임당 150번 돌았다.
+
+`List<T>`를 그대로 foreach하면 C#은 `List<T>.Enumerator`라는 구조체를 써서 힙 할당이 없다. 그런데 `_roster.Enemies`의 타입은 `IReadOnlyList<Enemy>`다. 이렇게 인터페이스 타입으로 받아서 foreach하면 열거자가 `IEnumerator<T>`로 반환되면서 상자에 담겨 힙에 올라간다(박싱). 한 번에 약 40바이트지만, 150마리 × 초당 60프레임이면 초당 수십만 바이트가 된다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/unity-battle-performance-optimization-07.gif`}
+  alt="List를 foreach하면 열거자가 스택에 남고, IReadOnlyList로 받아 foreach하면 열거자가 상자에 담겨 힙에 쌓이는 과정을 보여 주는 도식"
+  caption="List를 그대로 돌면 열거자가 스택에 머문다. IReadOnlyList로 받아 돌면 Push 한 번마다 40바이트 상자가 힙에 쌓이고, 쌓인 상자는 GC가 한꺼번에 치운다."
+/>
+
+`Push`의 foreach는 범인 3의 격자 코드로 바꾸면서 사라졌다. 적 목록을 도는 다른 곳도 같은 방식으로 인덱스 for 루프로 바꿨다. 라이트닝이 맞을 적을 찾는 `LightningStrike`가 그 예다.
+
+```csharp
+// 전: 인터페이스 foreach → 매번 박싱 할당
+foreach (var enemy in roster.Enemies)
+{
+    var offset = enemy.Position - staff;
+    // ...
+}
+
+// 후: 인덱스 for 루프 → 할당 없음
+var enemies = roster.Enemies;
+for (var i = 0; i < enemies.Count; i++)
+{
+    var enemy = enemies[i];
+    var offset = enemy.Position - staff;
+    // ...
+}
+```
+
+같은 이유로 LINQ와 바깥 변수를 붙잡는 람다도 매 프레임 도는 곳에서 걷어냈다. LINQ는 단계마다 내부 객체와 결과 리스트를 만들고, 바깥 변수를 붙잡는 람다는 호출마다 그 변수를 담을 객체(클로저)를 만든다. 돌을 던질 적을 고르는 `StoneThrow`는 두 가지를 다 하고 있었다.
+
+```csharp
+// 전: 단계마다 내부 객체, 클로저, 결과 리스트 할당
+var inRange = roster.Enemies
+    .Where(enemy => enemy.IsTargetable(screen) && Vector2.Distance(enemy.Feet, mageFeet) <= Range)
+    .OrderBy(enemy => Vector2.Distance(enemy.Feet, mageFeet))
+    .ToList();
+return inRange.Count == 0 ? null : inRange[order % inRange.Count];
+```
+
+정적 리스트 하나를 재사용하고, 적을 넣을 때 거리순 자리에 끼우는 삽입 정렬로 바꿨다.
+
+```csharp
+// 후: 정적 리스트 하나를 재사용하고, 넣을 때 거리순 자리에 끼운다
+private static readonly List<(Enemy Enemy, float Distance)> InRange = new();
+
+var enemies = roster.Enemies;
+for (var i = 0; i < enemies.Count; i++)
+{
+    var enemy = enemies[i];
+    if (!enemy.IsTargetable(screen))
+    {
+        continue;
+    }
+
+    var distance = Vector2.Distance(enemy.Feet, mageFeet);
+    if (distance > Range)
+    {
+        continue;
+    }
+
+    var index = InRange.Count;
+    while (index > 0 && InRange[index - 1].Distance > distance)
+    {
+        index--;
+    }
+
+    InRange.Insert(index, (enemy, distance));
+}
+
+var target = InRange.Count == 0 ? null : InRange[order % InRange.Count].Enemy;
+InRange.Clear();
+return target;
+```
+
+프로스트 노바의 `HasTarget`은 바깥 변수 `screen`, `feet`를 붙잡는 `Any(enemy => ...)`를 루프로 바꿨고, 인페르노 조준의 `Enumerable.Range(...).OrderBy(...).First()`는 최솟값을 찾는 루프로 바꿨다. `MageController.Update` 할당은 1.45KB에서 0.25KB로 줄었다.
+
+매 프레임 도는 코드에서는 인터페이스 foreach, LINQ, 바깥 변수를 붙잡는 람다, `new List`를 피한다. 가끔 실행되는 코드라면 읽기 쉬운 쪽을 써도 괜찮다. 어디가 매 프레임 도는지는 Profiler의 GC Alloc 열이 알려 준다.
+
+## 결과 확인
+
+| 지표 | 변경 전 | 변경 후 | 변화 |
+| --- | --- | --- | --- |
+| 평균 FPS (에디터) | 57.9 | 73.6 | +27% |
+| 메인 스레드 평균 | 17.3ms | 13.6ms | −21% |
+| 상위 1% 프레임 | 37.6ms | 25.6ms | −32% |
+| 16.7ms 초과 프레임 | 61% | 16% | −45%p |
+| 게임 루프 (PlayerLoop) | 9.5ms | 7.3ms | −23% |
+| 에디터 루프 (EditorLoop) | 9.2ms | 7.5ms | −18% |
+| 게임 코드 GC 할당/프레임 | 16.1KB | 1.8KB | −89% |
+| 10초 동안 GC 실행 | 3회 | 2회 | |
+
+평균 FPS보다 끊김이 더 크게 줄었다. GC와 대량 생성이 몰리는 순간이 끊김을 만들기 때문이다. 플레이어가 느끼는 버벅임은 평균 FPS보다 상위 1% 프레임에 가깝다.
+
+Profiler 창 맨 위의 Highlights 줄에서도 차이가 보인다. 빨간 표시가 60fps 목표를 넘긴 프레임이다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/unity-battle-performance-optimization-08.png`}
+  alt="변경 전 Profiler 창 전체. Highlights 줄 오른쪽에 빨간 표시가 빽빽하다"
+  caption="변경 전. 60fps 목표를 넘긴 프레임이 빽빽하다."
+/>
+
+<PostImage
+  src={`${IMAGE_URL_2026}/unity-battle-performance-optimization-09.png`}
+  alt="변경 후 Profiler 창 전체. Highlights 줄의 빨간 표시가 드문드문하다"
+  caption="변경 후. 목표를 넘긴 프레임이 드문드문 남았다."
+/>
+
+에디터 루프가 줄어든 것도 풀링 덕분이다. 오브젝트를 만들고 지울 때마다 Hierarchy 창이 갱신되던 일이 줄었다.
+
+측정은 PC 에디터 기준이다. 모바일 CPU는 몇 배 느려서 절대 수치는 더 크겠지만, 줄어든 비율은 비슷할 것으로 본다.
