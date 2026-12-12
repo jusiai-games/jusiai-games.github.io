@@ -441,10 +441,12 @@ a.jg-repo-card:focus-visible { outline: 2px solid var(--focus-ring); outline-off
   border-radius: var(--radius-md);
   background: var(--night-deep);
 }
+/* 세로로 긴 이미지도 판 높이가 판 폭을 넘지 않게, 판 안쪽 폭(cqi)으로 높이를 제한한다. */
+.jg-post-image--backdrop .jg-zoom { container-type: inline-size; }
 .jg-post-image--backdrop img {
   width: auto;
   max-width: 100%;
-  max-height: min(70vh, 560px);
+  max-height: min(70vh, 560px, 100cqi);
   margin-inline: auto;
   border: 0;
   border-radius: var(--radius-sm);
