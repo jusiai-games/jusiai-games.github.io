@@ -26,7 +26,6 @@ MCP는 AI 애플리케이션이 외부 시스템에 연결할 때 따르는 오�
   src={`${IMAGE_URL_2026}/mcp-server-client-01.gif`}
   alt="AI 앱(호스트) 안에 MCP 클라이언트 5개가 하나씩 생기고, 같은 모양의 플러그에서 Google 캘린더, Gmail, GitHub(원격·HTTP), 파일 시스템, 데이터베이스(로컬·STDIO) MCP 서버로 선이 1:1로 이어진 뒤, 요청과 응답 점이 각 선을 따라 오가는 애니메이션"
   caption="MCP는 AI를 위한 USB-C 포트다. 서버마다 클라이언트를 따로 두지만, 꽂는 모양(메시지 형식)이 같아서 어떤 서버든 같은 방식으로 쓴다."
-  backdrop
 />
 
 MCP가 없을 때는 AI 앱과 서비스 조합마다 연동 코드를 따로 만들어야 했다. AI 앱이 3개, 서비스가 4개면 맞춤 연동이 3 × 4 = 12개다. MCP를 쓰면 AI 앱은 MCP 클라이언트를 한 번, 서비스는 MCP 서버를 한 번만 만들면 된다. 연결은 3 + 4 = 7개로 줄어든다.
@@ -35,7 +34,6 @@ MCP가 없을 때는 AI 앱과 서비스 조합마다 연동 코드를 따로 �
   src={`${IMAGE_URL_2026}/mcp-server-client-02.gif`}
   alt="AI 앱 3개(Claude, 코드 에디터, 사내 챗봇)와 서비스 4개(Slack, GitHub, 캘린더, 데이터베이스)를 잇는 맞춤 연동선이 12개까지 늘어난 뒤, 가운데 MCP 원 하나를 거치는 7개의 연결로 바뀌는 애니메이션"
   caption="MCP 이전에는 앱과 서비스 조합마다 연동 코드가 필요했다. MCP 이후에는 양쪽이 같은 규격 하나만 맞추면 된다."
-  backdrop
 />
 
 MCP는 HTTP처럼 **통신 규격**(프로토콜)이다. 프로토콜은 서버와 클라이언트가 메시지를 주고받는 약속이라서, 누가 누구에게 어떤 메시지를 보내는지 명세로 정해 둔다.
@@ -99,7 +97,6 @@ MCP 서버가 클라이언트에 제공하는 기본 기능(primitive)은 세 �
   src={`${IMAGE_URL_2026}/mcp-server-client-03.gif`}
   alt="사용자, AI 앱(MCP 클라이언트), MCP 서버(캘린더 서버), 외부 서비스(Google Calendar) 사이의 시퀀스 애니메이션. 사용자가 내일 일정을 묻고, AI 앱이 tools/list로 도구 목록을 받은 뒤 tools/call로 일정 조회를 요청하고, 서버가 Google Calendar API를 다녀와 결과를 돌려주면 AI가 답한다."
   caption="사용자 질문 → tools/list로 도구 확인 → tools/call로 실행 → 서버가 외부 API 호출 → AI가 결과로 답변"
-  backdrop
 />
 
 먼저 클라이언트는 `tools/list`로 서버에 어떤 도구가 있는지 묻는다.
