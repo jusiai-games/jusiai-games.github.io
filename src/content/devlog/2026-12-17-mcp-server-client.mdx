@@ -1,0 +1,201 @@
+---
+title: 'MCP 서버와 클라이언트는 어떻게 연결될까?'
+description: 'AI 앱이 캘린더, GitHub, PixelLab 같은 외부 도구를 같은 방식으로 쓰게 해 주는 MCP(Model Context Protocol)를 정리했다. 호스트, 클라이언트, 서버의 역할과 데이터·전송 계층, 서버와 클라이언트가 내놓는 기본 기능을 "내일 일정 뭐야?"라는 질문 하나로 따라가 본다.'
+pubDate: '2026-12-17'
+updatedDate: '2026-12-17'
+tags: ['AI', 'MCP', 'AI 에이전트']
+---
+
+import PostImage from '../../components/PostImage.astro';
+import References from '../../components/References.astro';
+import { IMAGE_URL_2026 } from '../../consts';
+
+클로드(Claude)에 Google 캘린더, Gmail, PixelLab을 연결해 두고 쓰고 있다. 클로드에게 "내일 일정 뭐야?"라고 물으면 캘린더를 확인해 답하고, "슬라임 캐릭터 만들어 줘"라고 하면 PixelLab에 이미지 생성을 맡긴다. 서비스마다 만든 회사도, API도 다른데 AI 앱은 이들을 모두 같은 방식으로 부른다. 그 공통 방식이 **MCP**(Model Context Protocol)다.
+
+## 1. MCP는 AI 앱과 외부 시스템을 잇는 공통 규격이다
+
+MCP는 AI 애플리케이션이 외부 시스템에 연결할 때 따르는 오픈 표준이다. Anthropic이 2024년 11월에 공개했고, 지금은 Claude뿐 아니라 ChatGPT, VS Code, Cursor 같은 여러 앱이 지원한다. 연결 대상은 크게 세 가지다.
+
+- **데이터 소스**: 로컬 파일, PostgreSQL이나 SQLite 같은 데이터베이스
+- **도구**: 검색 엔진, 계산기, Git, Slack
+- **워크플로**: 고객 문의 조회 → FAQ 검색 → 답변 초안 작성처럼 여러 단계를 정해 둔 작업 흐름
+
+어떤 기기든 USB-C 포트에 꽂으면 충전과 데이터 전송이 되는 것처럼, 같은 규격으로 만든 MCP 서버는 어느 AI 앱에든 꽂아 쓸 수 있다. 여기서 같은 것은 네트워크 포트 번호가 아니라 꽂는 **모양**, 곧 주고받는 메시지 형식이다. 서버마다 주소나 실행 명령은 다르고, AI 앱은 서버마다 MCP 클라이언트를 하나씩 따로 둔다(2장). 그래도 연결된 뒤에는 캘린더든 GitHub든 같은 형식으로 요청을 보내고 응답을 받는다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/mcp-server-client-01.gif`}
+  alt="AI 앱(호스트) 안에 MCP 클라이언트 5개가 하나씩 생기고, 같은 모양의 플러그에서 Google 캘린더, Gmail, GitHub(원격·HTTP), 파일 시스템, 데이터베이스(로컬·STDIO) MCP 서버로 선이 1:1로 이어진 뒤, 요청과 응답 점이 각 선을 따라 오가는 애니메이션"
+  caption="MCP는 AI를 위한 USB-C 포트다. 서버마다 클라이언트를 따로 두지만, 꽂는 모양(메시지 형식)이 같아서 어떤 서버든 같은 방식으로 쓴다."
+  backdrop
+/>
+
+MCP가 없을 때는 AI 앱과 서비스 조합마다 연동 코드를 따로 만들어야 했다. AI 앱이 3개, 서비스가 4개면 맞춤 연동이 3 × 4 = 12개다. MCP를 쓰면 AI 앱은 MCP 클라이언트를 한 번, 서비스는 MCP 서버를 한 번만 만들면 된다. 연결은 3 + 4 = 7개로 줄어든다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/mcp-server-client-02.gif`}
+  alt="AI 앱 3개(Claude, 코드 에디터, 사내 챗봇)와 서비스 4개(Slack, GitHub, 캘린더, 데이터베이스)를 잇는 맞춤 연동선이 12개까지 늘어난 뒤, 가운데 MCP 원 하나를 거치는 7개의 연결로 바뀌는 애니메이션"
+  caption="MCP 이전에는 앱과 서비스 조합마다 연동 코드가 필요했다. MCP 이후에는 양쪽이 같은 규격 하나만 맞추면 된다."
+  backdrop
+/>
+
+MCP는 HTTP처럼 **통신 규격**(프로토콜)이다. 프로토콜은 서버와 클라이언트가 메시지를 주고받는 약속이라서, 누가 누구에게 어떤 메시지를 보내는지 명세로 정해 둔다.
+
+## 2. 호스트, 클라이언트, 서버
+
+MCP는 클라이언트-서버 구조를 따르고, 참여자는 셋이다.
+
+- **MCP 호스트**: 사용자가 직접 쓰는 AI 애플리케이션이다. Claude Code, Claude Desktop, VS Code가 여기에 해당한다. 여러 MCP 클라이언트를 만들고 관리한다.
+- **MCP 클라이언트**: 호스트 안에서 동작하며 MCP 서버 하나와 연결을 유지하는 구성 요소다. 서버에서 받아 온 컨텍스트를 호스트에 넘긴다.
+- **MCP 서버**: MCP 클라이언트에게 컨텍스트를 제공하는 프로그램이다.
+
+호스트는 연결할 서버 수만큼 클라이언트를 만든다. 캘린더, GitHub, PixelLab 서버를 연결했다면 호스트 안에는 클라이언트가 세 개 있고, 클라이언트와 서버는 1:1로 묶인다.
+
+```text
+MCP 호스트 (Claude Code)
+├── MCP 클라이언트 1 ──── MCP 서버: Google 캘린더
+├── MCP 클라이언트 2 ──── MCP 서버: GitHub
+└── MCP 클라이언트 3 ──── MCP 서버: PixelLab
+```
+
+MCP 서버는 어디에서 실행되든 상관없다. 파일 시스템 서버처럼 호스트와 같은 컴퓨터에서 프로세스로 실행되는 **로컬 서버**도 있고, Sentry나 PixelLab처럼 서비스 회사가 운영하는 **원격 서버**도 있다. 로컬 서버를 실행하는 것도 호스트의 몫이다.
+
+## 3. 데이터 계층과 전송 계층
+
+MCP는 두 계층으로 나뉜다. 데이터 계층은 **무엇을 주고받을지**, 전송 계층은 **어떻게 실어 나를지**를 정한다. TCP 위에서 HTTP가 동작하는 관계와 비슷하다.
+
+### 데이터 계층
+
+데이터 계층은 [JSON-RPC 2.0](https://www.jsonrpc.org/) 형식으로 메시지 구조와 의미를 정한다. 요청에는 `method`로 어떤 동작을 할지 적고, 응답은 같은 `id`로 짝을 맞춘다. 이 계층이 맡는 일은 다음과 같다.
+
+- **라이프사이클 관리**: 연결 시작, 기능 협상, 연결 종료
+- **서버 기능**: 도구, 리소스, 프롬프트 제공
+- **클라이언트 기능**: 서버가 클라이언트에 LLM 응답 생성이나 사용자 입력을 요청하는 기능
+- **유틸리티 기능**: 실시간 알림, 오래 걸리는 작업의 진행률 추적
+
+연결은 **초기화 → 운영 → 종료** 순서로 진행된다. 초기화 단계에서 클라이언트와 서버는 프로토콜 버전을 맞추고, 자신이 지원하는 기능을 서로 알린다. 이를 **기능 협상**(capability negotiation)이라고 한다. 한 세션에서는 이때 선언한 기능만 쓸 수 있으니, 서로 무엇을 할 수 있는지 처음부터 분명하게 알고 시작한다.
+
+### 전송 계층
+
+전송 계층은 데이터 계층의 메시지를 담는 봉투다. 연결을 맺고, 메시지의 경계를 나누고, 인증을 처리한다. 지원하는 방식은 두 가지다.
+
+- **STDIO**: 같은 컴퓨터의 두 프로세스가 표준 입력과 표준 출력으로 메시지를 주고받는다. 네트워크를 거치지 않아 가장 빠르다. 로컬 서버가 주로 쓴다.
+- **Streamable HTTP**: 클라이언트는 HTTP POST로 요청을 보내고, 서버는 필요하면 SSE(Server-Sent Events)로 응답을 흘려보낸다. 원격 서버가 쓰는 방식이고, Bearer 토큰, API 키, 커스텀 헤더 같은 HTTP 인증을 쓸 수 있다. 인증 토큰은 OAuth로 받는 방식을 권장한다.
+
+## 4. 서버가 내놓는 것: 도구, 리소스, 프롬프트
+
+MCP 서버가 클라이언트에 제공하는 기본 기능(primitive)은 세 가지다.
+
+| 기본 기능 | 하는 일 | 예시 |
+| --- | --- | --- |
+| 도구(Tools) | AI가 호출해 동작을 실행하는 함수 | 일정 조회, 파일 쓰기, DB 쿼리 |
+| 리소스(Resources) | AI에 문맥으로 넘기는 데이터 | 파일 내용, DB 스키마, API 응답 |
+| 프롬프트(Prompts) | 모델과의 대화를 구조화하는 템플릿 | 시스템 프롬프트, few-shot 예시 |
+
+데이터베이스용 MCP 서버라면 쿼리를 실행하는 도구, 테이블 스키마를 담은 리소스, 자주 쓰는 질의 예시를 담은 프롬프트를 함께 내놓을 수 있다.
+
+기본 기능마다 목록을 보는 `*/list` 메서드가 있고, 리소스는 `resources/read`, 프롬프트는 `prompts/get`으로 가져오며, 도구는 `tools/call`로 실행한다. 캘린더 서버를 연결한 AI 앱에 "내일 일정 뭐야?"라고 물었을 때 메시지가 오가는 순서는 다음과 같다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/mcp-server-client-03.gif`}
+  alt="사용자, AI 앱(MCP 클라이언트), MCP 서버(캘린더 서버), 외부 서비스(Google Calendar) 사이의 시퀀스 애니메이션. 사용자가 내일 일정을 묻고, AI 앱이 tools/list로 도구 목록을 받은 뒤 tools/call로 일정 조회를 요청하고, 서버가 Google Calendar API를 다녀와 결과를 돌려주면 AI가 답한다."
+  caption="사용자 질문 → tools/list로 도구 확인 → tools/call로 실행 → 서버가 외부 API 호출 → AI가 결과로 답변"
+  backdrop
+/>
+
+먼저 클라이언트는 `tools/list`로 서버에 어떤 도구가 있는지 묻는다.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/list"
+}
+```
+
+서버는 도구 이름, 설명, 입력 형식(JSON Schema)을 돌려준다. LLM은 이 설명을 읽고 질문에 맞는 도구와 인자를 고른다.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "tools": [
+      {
+        "name": "list_events",
+        "description": "지정한 기간의 캘린더 일정을 조회한다",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "timeMin": { "type": "string", "description": "조회 시작 시각(ISO 8601)" },
+            "timeMax": { "type": "string", "description": "조회 끝 시각(ISO 8601)" }
+          },
+          "required": ["timeMin", "timeMax"]
+        }
+      }
+    ]
+  }
+}
+```
+
+LLM이 `list_events`를 고르면 클라이언트는 `tools/call`로 실행을 요청한다.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "list_events",
+    "arguments": {
+      "timeMin": "2026-12-16T00:00:00+09:00",
+      "timeMax": "2026-12-17T00:00:00+09:00"
+    }
+  }
+}
+```
+
+서버는 Google Calendar API를 호출해 결과를 `content`에 담아 돌려주고, AI 앱은 그 내용을 바탕으로 사용자에게 답한다. AI 앱은 Google Calendar API를 전혀 몰라도 된다. 알아야 하는 것은 `tools/list`와 `tools/call`뿐이다.
+
+## 5. 클라이언트가 내놓는 것: 샘플링, 사용자 입력 요청, 로깅
+
+요청이 클라이언트에서 서버로만 가는 것은 아니다. 서버도 클라이언트에 요청을 보낼 수 있고, 이를 위한 클라이언트 쪽 기본 기능이 있다.
+
+- **샘플링(Sampling)**: 서버가 클라이언트에 연결된 LLM에게 응답 생성을 부탁한다. 서버에 LLM SDK를 넣지 않아도 되고, 특정 모델에 묶이지도 않는다.
+- **사용자 입력 요청(Elicitation)**: 서버가 사용자에게 추가 정보나 작업 확인을 요청한다.
+- **로깅(Logging)**: 서버가 클라이언트에 로그를 보내 디버깅과 모니터링에 쓰게 한다.
+
+샘플링은 서버가 `sampling/createMessage` 요청을 보내면서 시작한다. 클라이언트는 이 요청을 호스트의 LLM에 넘기는데, 사용자는 LLM에 보낼 요청과 서버로 돌려보낼 응답을 미리 확인하고 고칠 수 있다. 서버가 사용자 몰래 모델을 쓰지 못하도록 사람이 중간에서 확인하는 구조다.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "sampling/createMessage",
+  "params": {
+    "messages": [
+      { "role": "user", "content": { "type": "text", "text": "이 일정들을 한 줄로 요약해 줘" } }
+    ],
+    "modelPreferences": { "intelligencePriority": 0.8, "speedPriority": 0.5 },
+    "maxTokens": 100
+  }
+}
+```
+
+## 6. 헷갈리기 쉬운 세 가지
+
+MCP 용어는 이름만 보고 짐작하면 틀리기 쉽다.
+
+- **호스트는 컴퓨터가 아니다.** Claude Code, Claude Desktop, VS Code 같은 AI 애플리케이션을 말한다.
+- **클라이언트도 요청을 받는다.** 샘플링, 사용자 입력 요청처럼 서버가 클라이언트에 먼저 요청하는 기능이 있다.
+- **서버가 멀리 있는 것은 아니다.** 호스트와 같은 컴퓨터에서 STDIO로 연결되는 로컬 서버도 MCP 서버다.
+
+정리하면 AI 앱(호스트)은 서버마다 클라이언트를 하나씩 두고, 클라이언트와 서버는 JSON-RPC 메시지를 STDIO나 HTTP로 주고받는다. 서버는 도구, 리소스, 프롬프트를 내놓고, 클라이언트는 샘플링과 사용자 입력 요청을 받아 준다. 이 약속만 지키면 캘린더든 PixelLab이든 같은 방법으로 AI 앱에 꽂을 수 있다.
+
+<References
+  links={[
+    { title: 'MCP · What is the Model Context Protocol?', url: 'https://modelcontextprotocol.io/docs/getting-started/intro' },
+    { title: 'MCP · Architecture overview', url: 'https://modelcontextprotocol.io/docs/learn/architecture' },
+    { title: 'MCP 명세 2025-06-18', url: 'https://modelcontextprotocol.io/specification/2025-06-18' },
+    { title: 'JSON-RPC 2.0', url: 'https://www.jsonrpc.org/' }
+  ]}
+/>
