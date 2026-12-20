@@ -7,13 +7,20 @@ import BaseLayout from './BaseLayout.astro';
 type Props = CollectionEntry<'devlog'>['data'];
 
 const { title, description, pubDate, updatedDate, heroImage, tags = [] } = Astro.props;
+const titleParts = title.split(/(?<=[?!:]) +/);
 ---
 
 <BaseLayout title={title} description={description} image={heroImage}>
   <article class="post">
     <header class="post__head">
       <a class="post__back" href="/devlog">← 데브로그</a>
-      <h1>{title}</h1>
+      <h1>
+        {titleParts.map((part) => (
+          <Fragment>
+            <span>{part}</span>{' '}
+          </Fragment>
+        ))}
+      </h1>
       <p class="post__meta">
         <FormattedDate date={pubDate} />
         {
@@ -97,6 +104,10 @@ const { title, description, pubDate, updatedDate, heroImage, tags = [] } = Astro
     line-height: 36px;
     font-weight: 700;
     letter-spacing: -0.01em;
+  }
+  /* 줄 길이만 맞추면 문장 중간에서 끊기므로, 문장 경계에서 먼저 줄을 바꾼다. */
+  h1 span {
+    display: inline-block;
   }
   @media (min-width: 721px) {
     h1 {
