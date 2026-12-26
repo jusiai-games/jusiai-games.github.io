@@ -10,9 +10,7 @@ import PostVideo from '../../components/PostVideo.astro';
 import RepoCard from '../../components/RepoCard.astro';
 import { IMAGE_URL_2026 } from '../../consts';
 
-요즘 게임의 핵심 루프를 디자인하고 있는데, 아이디어가 너무 안 나왔다.
-
-개발은 오래 했지만, 게임 기획은 해 본 적이 없다. 게임을 그리 좋아하지도 않아서 20대 초반 이후로는 거의 하지 않았다. 그렇게 지낸 지 벌써 16, 17년이다.
+요즘 게임의 핵심 루프를 디자인하고 있는데, 아이디어가 너무 안 나왔다. 개발은 오래 했지만, 게임 기획은 해 본 적이 없다. 게임을 그리 좋아하지도 않아서 20대 초반 이후로는 거의 하지 않았다. 그렇게 지낸 지 벌써 16, 17년이다.
 
 그러다 보니 게임에 대한 감각이 없다. 뭐가 정말 재미있는지, 요즘 게임은 어떤 식으로 만드는지도 잘 모르겠다. 개발은 할 수 있어도 **무엇을 만들어야 재미있을지**에서 자꾸 막혔다. 그동안 핵심 루프도 [여덟 번이나 뒤엎었다](/devlog/core-game-loop-nine-iterations/).
 
@@ -20,7 +18,7 @@ import { IMAGE_URL_2026 } from '../../consts';
 
 ## 클로드 코드 게임 스튜디오란
 
-[클로드 코드(Claude Code)](https://claude.com/product/claude-code)에서 게임을 만들 때 쓸 수 있는 에이전트와 스킬을 모아 둔 GitHub 저장소다. 저장소 소개에 따르면 에이전트가 49개, 스킬이 75개 들어 있다. 스킬은 클로드에게 특정한 일을 어떻게 진행할지 알려 주는 작업 안내서 같은 것이다. 아이디어를 내는 스킬, 프로토타입을 만드는 스킬, 기획서를 검토하는 스킬이 따로 있다.
+[클로드 코드(Claude Code)](https://claude.com/product/claude-code)에서 게임을 만들 때 쓸 수 있는 에이전트와 스킬을 모아 둔 GitHub 저장소다. 저장소 소개에 따르면 에이전트가 49개, 스킬이 75개 들어 있다. [스킬](/devlog/ai-agent-skills-explained/)은 클로드에게 특정한 일을 어떻게 진행할지 알려 주는 작업 안내서 같은 것이다. 아이디어를 내는 스킬, 프로토타입을 만드는 스킬, 기획서를 검토하는 스킬이 따로 있다.
 
 <PostImage src={`${IMAGE_URL_2026}/claude-code-game-studios-05.png`} alt="Claude Code Game Studios의 GitHub 저장소 화면. 폴더 목록 옆 소개에 AI 에이전트 49개와 워크플로 스킬 75개가 있다고 적혀 있다." caption="Claude Code Game Studios의 GitHub 저장소" />
 
@@ -50,7 +48,7 @@ https://github.com/Donchitos/Claude-Code-Game-Studios
 
 ## 브레인스토밍으로 아이디어 넓히기
 
-기획할 때 도움을 많이 받은 스킬 중 하나가 브레인스토밍(`/brainstorm`)이다. 혼자 고민할 때는 아이디어 하나를 떠올리는 것도 힘들었는데, 클로드와 이야기하면 여러 방향이 한꺼번에 나온다.
+기획할 때 가장 도움이 된 건 클로드와 함께 한 브레인스토밍이다. 게임 스튜디오에는 이 일을 맡는 스킬(`/brainstorm`)도 따로 있다. 혼자 고민할 때는 아이디어 하나를 떠올리는 것도 힘들었는데, 클로드와 이야기하면 여러 방향이 한꺼번에 나온다.
 
 아래는 설치한 날 클로드가 정리해 준 내용이다. 지금 루프가 왜 심심한지부터 짚고, 핵심 루프 후보 세 가지를 나란히 비교해 줬다.
 
