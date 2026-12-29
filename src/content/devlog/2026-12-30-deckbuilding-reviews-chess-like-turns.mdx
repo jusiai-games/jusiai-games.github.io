@@ -1,0 +1,122 @@
+---
+title: '사람들이 사랑하는 게임의 후기를 읽다가 좋은 기획 아이디어가 떠올랐다'
+description: '카드를 고르고 나면 지켜보기만 하던 내 게임이 재미없었다. 인기 있는 덱빌딩 게임의 후기에서 공통점을 찾고, 적의 다음 움직임이 보이는 턴제 전투로 기획을 바꿨다.'
+pubDate: '2026-12-30'
+updatedDate: '2026-12-30'
+tags: ['게임 디자인', '덱빌딩', '턴제 전투', '기획']
+---
+
+import ImageCollage from '../../components/ImageCollage.astro';
+import PostImage from '../../components/PostImage.astro';
+import References from '../../components/References.astro';
+import { IMAGE_URL_2026 } from '../../consts';
+
+게임을 만들겠다고 마음먹은 뒤로 밥을 먹을 때도, 자려고 누웠을 때도, 씻을 때도, 두 아이를 돌볼 때도 **어떻게 하면 이 게임을 더 재미있게 만들 수 있을까** 하는 생각이 머릿속에서 떠나지 않았다. 그런데 정작 지금까지 만든 버전은 재미가 없었다.
+
+## 카드를 고르고 나면 할 일이 없었다
+
+지금까지의 버전에서는 카드 다섯 장을 받고, 룬 세 개로 쓸 카드를 골랐다. 그러면 적이 몰려오고, 마법사가 알아서 공격했다. 적을 다 때려잡으면 그걸로 끝이었다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/core-game-loop-eight-iterations-09.gif`}
+  alt="카드 다섯 장 중에서 수호 토템, 번개, 화염구를 고른 뒤 마법사가 몰려오는 적을 자동으로 공격한다."
+  caption="카드를 고르고 나면 전투는 저절로 흘러간다."
+/>
+
+내가 만들고 싶었던 건 전략이 있는 게임이었다. 할수록 실력이 늘고, 어려운 판을 넘겼을 때 “내 실력으로 깼다”고 느끼면서 점점 더 빠져드는 게임 말이다. 그런데 이 버전에는 그런 부분이 너무 부족했다.
+
+## 사람들은 왜 그 게임을 사랑할까
+
+내 게임은 [슬레이 더 스파이어(Slay the Spire)](https://store.steampowered.com/app/646570/Slay_the_Spire/)와 모바일 게임 [백팩 히어로(Backpack Hero)](https://apps.apple.com/kr/app/id6717579383)에서 영감을 받았다. 정해진 한도 안에서 카드를 골라 쓰는 방식은 슬레이 더 스파이어에서, 몰려오는 적의 웨이브를 막는 방식은 백팩 히어로에서 왔다.
+
+여기에 덱빌딩과 로그라이크로 유명한 다른 게임들을 더해 후기를 살펴봤다. 특히 긍정적인 후기를 읽으면서 **사람들이 이 게임들을 왜 좋아하고, 왜 사랑하게 됐는지** 찾아봤다.
+
+<ImageCollage
+  images={[
+    { src: `${IMAGE_URL_2026}/deckbuilding-reviews-chess-like-turns-01.png`, alt: '슬레이 더 스파이어의 대표 이미지. 스팀 영어 평가의 97%가 긍정적이다.' },
+    { src: `${IMAGE_URL_2026}/deckbuilding-reviews-chess-like-turns-12.png`, alt: '모바일 게임 백팩 히어로의 앱스토어 소개 화면. 몰려오는 적을 막는 장면과 가방에 무기를 채우는 장면이 보인다.' },
+    { src: `${IMAGE_URL_2026}/deckbuilding-reviews-chess-like-turns-02.png`, alt: '발라트로의 대표 이미지. 스팀 영어 평가의 98%가 긍정적이다.' },
+    { src: `${IMAGE_URL_2026}/deckbuilding-reviews-chess-like-turns-03.png`, alt: '스타베이더스의 대표 이미지. 스팀 영어 평가의 98%가 긍정적이다.' },
+    { src: `${IMAGE_URL_2026}/deckbuilding-reviews-chess-like-turns-04.png`, alt: '쇼군 쇼다운의 대표 이미지. 스팀 영어 평가의 96%가 긍정적이다.' },
+    { src: `${IMAGE_URL_2026}/deckbuilding-reviews-chess-like-turns-05.png`, alt: '몬스터 트레인의 대표 이미지. 스팀 영어 평가의 96%가 긍정적이다.' },
+    { src: `${IMAGE_URL_2026}/deckbuilding-reviews-chess-like-turns-06.png`, alt: '인투 더 브리치의 대표 이미지. 스팀 영어 평가의 93%가 긍정적이다.' },
+    { src: `${IMAGE_URL_2026}/deckbuilding-reviews-chess-like-turns-07.png`, alt: '와일드프로스트의 대표 이미지. 스팀 영어 평가의 91%가 긍정적이다.' },
+  ]}
+  caption="영감을 받은 두 게임과 함께 살펴본 게임들. 긍정 비율은 2026년 12월 29일 스팀 영어 평가 기준이다. (이미지 출처: 스팀, 앱스토어)"
+/>
+
+## 천재가 된 기분
+
+가장 눈에 들어온 건 [쇼군 쇼다운(Shogun Showdown)](https://store.steampowered.com/app/2084000/Shogun_Showdown/)의 후기였다. 적과 자리를 바꿔, 나를 노리던 공격이 자기편을 때리게 만드는 순간 **천재가 된 기분**이 든다는 것이다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/deckbuilding-reviews-chess-like-turns-08.png`}
+  alt="쇼군 쇼다운을 추천하는 스팀 영어 후기. 천재가 된 기분이 든다는 문장과, 적과 자리를 바꿔 자기편을 때리게 한다는 부분에 노란 밑줄이 있다."
+  caption="밑줄 친 부분은 “천재가 된 기분이 든다”, “적과 자리를 바꿔 자기편을 때리게 만든다”는 내용이다. (출처: 스팀, 작성자 이름은 가렸다)"
+/>
+
+같은 게임의 다른 후기에는 이런 말도 있었다. 배우기는 쉽고 통달하기는 어렵다. 그리고 **잘못 둔 한 수는 언제나 내 탓이다.**
+
+<PostImage
+  src={`${IMAGE_URL_2026}/deckbuilding-reviews-chess-like-turns-09.png`}
+  alt="쇼군 쇼다운의 장점을 나열한 스팀 영어 후기. 배우기 쉽고 통달하기 어렵다는 줄과, 잘못 둔 한 수는 언제나 내 탓이라는 줄에 노란 밑줄이 있다."
+  caption="실수가 내 탓이라는 말이 장점으로 적혀 있다. (출처: 스팀, 작성자 이름은 가렸다)"
+/>
+
+실수가 내 탓이라는 말인데도 불만이 아니라 칭찬이다. 진 이유가 운이 아니라 내 선택에 있다면, 다음에는 더 잘 둘 수 있기 때문이다. 이겼을 때도 마찬가지다. 내가 잘 둬서 이긴 것이 된다.
+
+후기들을 읽으며 찾은 공통점은 이것이었다. **내가 둔 한 수가 결과를 만든다.** 카드를 고른 뒤 지켜보기만 하던 내 게임에 없던 것이기도 했다.
+
+## 한 수를 고민할 시간
+
+그렇다면 내 게임에서도 플레이어가 그 한 수를 두게 하고 싶었다. 그러려면 먼저 생각할 시간이 있어야 한다. **생각할 시간을 어떻게 주지?** 그래서 떠올린 것이 턴제였다.
+
+하지만 시간만 준다고 다음 수가 쉽게 보이지는 않는다. 그렇다면 앞일을 조금 더 읽기 쉽게 만들어 주면 어떨까? 몬스터가 어디에서 등장하는지, 어느 방향으로 움직여 어디까지 가는지 미리 보여 주는 것이다. 그러면 플레이어가 **자연스럽게 한 수 앞을 내다볼 수 있고**, 그게 재미로 이어지지 않을까?
+
+생각이 여기까지 미치자 체스가 떠올랐다. **상대의 한 수 앞이 보이는 체스** 같은 콘셉트가 내 게임에 들어가면 재미있을 것 같았다.
+
+## 한 수 앞이 보이는 전투
+
+이 생각에 맞춰 기획을 바꾸고 웹 프로토타입으로 만들었다. 전장에는 체스판처럼 칸을 깔았다. 적이 실시간으로 달려드는 대신 마법사와 적이 번갈아 움직인다. 내가 ‘턴 끝’을 누르기 전까지 적은 기다린다.
+
+몬스터는 장기말처럼 저마다 움직이는 칸 수와 공격하는 범위가 다르다. 그리고 다음에 어디로 가서 무엇을 때릴지 미리 보여 준다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/deckbuilding-reviews-chess-like-turns-10.png`}
+  alt="칸으로 나뉜 전장에서 왼쪽의 마법사와 오른쪽의 보병 둘, 궁수 둘이 마주 서 있다. 적마다 다음에 움직일 길이 화살표로 보이고, 궁수가 쏠 돌벽에는 붉은 네모가 있다."
+  caption="화살표는 적이 다음에 움직일 길, 붉은 선과 네모는 공격할 곳이다. 파란 칸은 마법사가 걸어갈 수 있는 자리다. 오른쪽 끝에 흐릿하게 보이는 몬스터는 2턴 뒤 그 자리에 등장한다."
+/>
+
+내가 옮겨 갈 자리도 마찬가지다. 마법사를 누르면 걸어갈 수 있는 칸이 나오고, 그 칸으로 가면 다음 턴에 피해를 얼마나 받는지도 보여 준다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/deckbuilding-reviews-chess-like-turns-13.png`}
+  alt="마법사 주변에 걸어갈 수 있는 칸이 펼쳐져 있다. 공격을 받지 않는 칸은 파란색이고, 공격을 받는 칸은 보라색이며 -10, -20, -30처럼 받을 피해가 적혀 있다."
+  caption="파란 칸은 안전한 자리, 보라 칸은 다음 턴에 공격을 받는 자리다. 숫자는 그때 줄어드는 체력이다."
+/>
+
+룬 세 개로 카드를 쓰는 건 그대로지만, 이제는 어디에 서서 누구에게 쓸지도 정해야 한다. 아래 장면에서 마법사가 두 칸 다가서자 보병의 붉은 선이 마법사를 가리킨다. 이대로 턴을 끝내면 체력이 10 줄어든다.
+
+여기서 그 보병에게 ‘광란’ 카드를 쓴다. 가까운 동료를 때리게 만드는 카드다. 그러자 붉은 선이 바로 옆의 동료에게로 돌아가고, 턴을 끝내면 예고한 그대로 자기편을 때린다.
+
+<PostImage
+  src={`${IMAGE_URL_2026}/deckbuilding-reviews-chess-like-turns-11.gif`}
+  alt="마법사가 두 칸 앞으로 걷자 보병이 마법사를 공격한다는 붉은 선이 나타난다. 보병에게 광란 카드를 쓰자 붉은 선이 옆의 동료를 향하고, 턴이 끝나자 보병이 동료를 때린다."
+  caption="‘턴 끝’ 단추의 ‘체력 -10’이 카드를 쓴 뒤 사라진다. 결과를 미리 보고 다음 수를 고를 수 있다."
+/>
+
+예전에는 카드를 고르고 나면 지켜보는 일만 남았다. 이제는 턴마다 적의 다음 수를 읽고, 내 한 수를 고른다.
+
+<References
+  links={[
+    { title: 'Shogun Showdown 스팀 후기', url: 'https://steamcommunity.com/app/2084000/positivereviews/?browsefilter=toprated&filterLanguage=english' },
+    { title: 'Slay the Spire', url: 'https://store.steampowered.com/app/646570/' },
+    { title: '백팩 히어로 (Backpack Hero)', url: 'https://apps.apple.com/kr/app/id6717579383' },
+    { title: 'Balatro', url: 'https://store.steampowered.com/app/2379780/' },
+    { title: 'StarVaders', url: 'https://store.steampowered.com/app/2097570/' },
+    { title: 'Shogun Showdown', url: 'https://store.steampowered.com/app/2084000/' },
+    { title: 'Monster Train', url: 'https://store.steampowered.com/app/1102190/' },
+    { title: 'Into the Breach', url: 'https://store.steampowered.com/app/590380/' },
+    { title: 'Wildfrost', url: 'https://store.steampowered.com/app/1811990/' },
+  ]}
+/>
