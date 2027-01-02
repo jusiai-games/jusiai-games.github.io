@@ -57,7 +57,7 @@ README는 공개 저장소를 찾아온 사람을 위한 **JUSIAI GAMES 소개**
 - GitHub 저장소 링크는 글에서 `src/components/RepoCard.astro`로 보여 줍니다.
 - 인용구는 글에서 `src/components/Quote.astro`로 보여 줍니다.
 - 참고 자료(레퍼런스) 링크는 글 맨 끝에 `src/components/References.astro`로 보여 줍니다.
-- 글 이미지는 blog-images-2026 저장소에 올리고 `src/consts.ts`의 `IMAGE_URL_2026`으로 주소를 만듭니다. 한 장은 `src/components/PostImage.astro`, 여러 장은 `src/components/ImageCollage.astro`로 보여 줍니다. mp4 영상도 같은 저장소에 올리고 `src/components/PostVideo.astro`로 보여 줍니다.
+- 글 이미지는 blog-images-2026 저장소에 올리고 `src/consts.ts`의 `IMAGE_URL_2026`으로 주소를 만듭니다. 개발 서버에서는 이 저장소 옆에 둔 `../blog-images-2026`의 파일을 읽으므로 push 전에도 이미지가 보이고, 빌드 결과는 GitHub 주소를 씁니다. 한 장은 `src/components/PostImage.astro`, 여러 장은 `src/components/ImageCollage.astro`로 보여 줍니다. mp4 영상도 같은 저장소에 올리고 `src/components/PostVideo.astro`로 보여 줍니다.
 - 글 첨삭은 `.claude/skills/edit-devlog/SKILL.md`(`/edit-devlog`)를 따릅니다.
 - Node.js 26(`.nvmrc`)을 기준으로 합니다.
 
